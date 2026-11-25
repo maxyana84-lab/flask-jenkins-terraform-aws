@@ -1,0 +1,13 @@
+# Jenkins plugins installed at setup time (latest compatible versions).
+# Format: plugin-id[:version]
+configuration-as-code
+job-dsl
+workflow-aggregator
+pipeline-stage-view
+git
+github
+credentials-binding
+ssh-agent
+junit
+timestamper
+ws-cleanup

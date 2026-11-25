@@ -1,0 +1,36 @@
+# Local development (bonus).
+#   docker compose up --build     -> http://localhost:8000
+#   docker compose run --rm test  -> flake8 + pytest in a container
+services:
+  app:
+    build:
+      context: ./app
+      args:
+        APP_VERSION: local
+    ports:
+      - "8000:8000"
+    environment:
+      APP_VERSION: local
+
+  # Flask dev server with auto-reload; source is mounted from ./app.
+  dev:
+    image: python:3.12-slim
+    profiles: ["dev"]
+    working_dir: /src
+    volumes:
+      - ./app:/src
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_APP: app:app
+      FLASK_DEBUG: "1"
+      APP_VERSION: dev
+    command: sh -c "pip install -q -r requirements.txt && flask run --host 0.0.0.0 --port 5000"
+
+  test:
+    image: python:3.12-slim
+    profiles: ["test"]
+    working_dir: /src
+    volumes:
+      - ./app:/src
+    command: sh -c "pip install -q -r requirements-dev.txt && flake8 . && pytest -v -p no:cacheprovider"

@@ -1,0 +1,25 @@
+#!/bin/bash
+# First-boot setup of the app (Docker) host. Rendered by Terraform.
+set -euxo pipefail
+exec > >(tee -a /var/log/app-setup.log) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y docker.io amazon-ecr-credential-helper curl
+systemctl enable --now docker
+
+# Dedicated user Jenkins logs in as. Membership in the docker group is all
+# it needs to pull images and (re)start containers.
+id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --groups docker deploy
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+echo "${deploy_public_key}" > /home/deploy/.ssh/authorized_keys
+chown deploy:deploy /home/deploy/.ssh/authorized_keys
+chmod 600 /home/deploy/.ssh/authorized_keys
+
+# "docker pull" from ECR authenticates with the instance IAM role through
+# the ECR credential helper. No docker login, no stored password.
+install -d -m 700 -o deploy -g deploy /home/deploy/.docker
+echo '{"credsStore": "ecr-login"}' > /home/deploy/.docker/config.json
+chown deploy:deploy /home/deploy/.docker/config.json
+
+echo "App host ready"

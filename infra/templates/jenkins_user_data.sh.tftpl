@@ -1,0 +1,41 @@
+#!/bin/bash
+# First-boot bootstrap of the Jenkins server. Rendered by Terraform.
+# It only installs the AWS CLI, writes non-secret settings and hands over
+# to jenkins/install.sh (downloaded from S3). Secrets are read by
+# install.sh from SSM Parameter Store, never passed in here.
+# setup scripts version: ${setup_hash}
+set -euxo pipefail
+exec > >(tee -a /var/log/jenkins-setup.log) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y unzip curl
+
+# AWS CLI v2 (not packaged for Ubuntu 24.04 apt)
+curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+unzip -q -o /tmp/awscliv2.zip -d /tmp
+/tmp/aws/install --update
+rm -rf /tmp/aws /tmp/awscliv2.zip
+
+install -d -m 755 /etc/jenkins-setup
+cat > /etc/jenkins-setup/settings.env <<SETTINGS
+AWS_REGION=${region}
+ARTIFACTS_BUCKET=${artifacts_bucket}
+SSM_PREFIX=${ssm_prefix}
+JENKINS_ADMIN_USER=${admin_user}
+JENKINS_URL=${jenkins_url}
+JENKINS_DOMAIN=${jenkins_domain}
+LETSENCRYPT_EMAIL=${letsencrypt_email}
+GITHUB_REPO_URL=${github_repo_url}
+GITHUB_BRANCH=${github_branch}
+ECR_REPOSITORY=${ecr_repository}
+APP_HOST=${app_host}
+APP_INSTANCE_ID=${app_instance_id}
+ALB_DNS=${alb_dns}
+ALB_LISTENER_ARN=${listener_arn}
+TG_BLUE_ARN=${tg_blue_arn}
+TG_GREEN_ARN=${tg_green_arn}
+SETTINGS
+
+aws s3 cp --recursive --region "${region}" "s3://${artifacts_bucket}/jenkins-setup/" /opt/jenkins-setup/
+bash /opt/jenkins-setup/install.sh

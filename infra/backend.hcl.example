@@ -1,0 +1,6 @@
+# Generated for you by infra/bootstrap (terraform output -raw backend_hcl).
+bucket       = "flask-devops-tfstate-123456789012"
+key          = "flask-devops/terraform.tfstate"
+region       = "eu-central-1"
+encrypt      = true
+use_lockfile = true

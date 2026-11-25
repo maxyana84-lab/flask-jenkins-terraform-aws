@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+reports/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+terraform.tfvars
+backend.hcl
+override.tf
+override.tf.json
+*_override.tf
+
+# Misc
+.DS_Store
+.idea/
+.vscode/
+.slack-payload.json

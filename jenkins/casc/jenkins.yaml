@@ -1,0 +1,103 @@
+# Jenkins Configuration as Code (JCasC).
+#
+# ${UPPER_CASE} values come from /etc/jenkins-setup/settings.env (rendered by
+# Terraform, loaded via the systemd EnvironmentFile).
+# ${lower_case} values are secrets: files in $SECRETS
+# (/var/lib/jenkins/casc-secrets), fetched from SSM by install.sh.
+
+jenkins:
+  systemMessage: "Flask DevOps demo. Configured by JCasC, changes in the UI are overwritten on restart."
+  numExecutors: 2
+  mode: NORMAL
+
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER}"
+          password: "${admin_password}"
+
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+  # Available to every pipeline as env.<NAME>.
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: AWS_REGION
+            value: "${AWS_REGION}"
+          - key: AWS_DEFAULT_REGION
+            value: "${AWS_REGION}"
+          - key: ECR_REPOSITORY
+            value: "${ECR_REPOSITORY}"
+          - key: ARTIFACTS_BUCKET
+            value: "${ARTIFACTS_BUCKET}"
+          - key: APP_HOST
+            value: "${APP_HOST}"
+          - key: APP_INSTANCE_ID
+            value: "${APP_INSTANCE_ID}"
+          - key: ALB_DNS
+            value: "${ALB_DNS}"
+          - key: ALB_LISTENER_ARN
+            value: "${ALB_LISTENER_ARN}"
+          - key: TG_BLUE_ARN
+            value: "${TG_BLUE_ARN}"
+          - key: TG_GREEN_ARN
+            value: "${TG_GREEN_ARN}"
+
+unclassified:
+  location:
+    url: "${JENKINS_URL}"
+
+security:
+  # The seed job below is defined here by the admin, so it does not need
+  # script-security sandboxing.
+  globalJobDslSecurityConfiguration:
+    useScriptSecurity: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: app-ssh-key
+              username: deploy
+              description: "SSH key for deploying to the app host"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${app_ssh_key}"
+          - string:
+              scope: GLOBAL
+              id: slack-webhook
+              description: "Slack Incoming Webhook URL ('disabled' = off)"
+              secret: "${slack_webhook}"
+
+jobs:
+  - script: >
+      pipelineJob('flask-app') {
+        description('CI/CD for the Flask app: lint, test, build, push to ECR, blue/green deploy.')
+        properties {
+          disableConcurrentBuilds()
+          pipelineTriggers {
+            triggers {
+              githubPush()
+              pollSCM { scmpoll_spec('H/5 * * * *') }
+            }
+          }
+        }
+        logRotator { numToKeep(30) }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${GITHUB_REPO_URL}') }
+                branch('*/${GITHUB_BRANCH}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }
