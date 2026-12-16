@@ -8,6 +8,16 @@ behind an Application Load Balancer.
 
 [![CI](https://github.com/maxyana84-lab/flask-jenkins-terraform-aws/actions/workflows/ci.yml/badge.svg)](https://github.com/maxyana84-lab/flask-jenkins-terraform-aws/actions/workflows/ci.yml)
 
+## What CI verifies
+
+The deploy itself runs in Jenkins on AWS (see [the pipeline](#the-pipeline-jenkinsfile)). On every push and pull request, GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) checks the code without touching AWS:
+
+- **App:** `flake8` and 7 `pytest` tests for `/`, `/echo` and `/health`. Then the Docker image is built, started and smoke-tested with `curl` (`/`, `/health` with the baked-in version, `POST /echo`).
+- **Terraform:** `fmt -check`, `validate` and `terraform test` with a mocked AWS provider, in 3 scenarios: the default HTTP setup (two public subnets, blue/green target groups on 8081/8082 with `/health` checks, IMDSv2 enforced), HTTPS with a domain (Route 53 record, ports 80/443), and rejection of a bad `admin_cidr`. The `bootstrap` state module is validated too.
+- **Shell:** ShellCheck on `jenkins/install.sh`, `deploy/remote_deploy.sh` and the `user_data` templates.
+
+All three jobs passed on the latest run on `main`.
+
 ---
 
 ## Architecture
